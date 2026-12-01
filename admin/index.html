@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>後台｜雙星 Vintage &amp; OUTLET</title>
+<link rel="icon" href="/assets/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Montserrat:wght@500;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/admin/admin.css">
+</head>
+<body>
+
+<section class="login" id="login" hidden>
+  <form class="login-card" id="login-form">
+    <img src="/assets/logo.png" alt="" class="login-logo">
+    <h1>後台登入</h1>
+    <label>Email<input type="email" name="email" autocomplete="username" required></label>
+    <label>密碼<input type="password" name="password" autocomplete="current-password" required></label>
+    <button class="btn" type="submit">登入</button>
+    <p class="err" id="login-err" role="alert"></p>
+  </form>
+</section>
+
+<div class="app" id="app" hidden>
+  <nav class="rail" aria-label="後台選單">
+    <a class="rail-brand" href="/" target="_blank" rel="noopener"><img src="/assets/logo.png" alt=""><span>雙星 後台</span></a>
+    <button data-view="home" aria-current="page">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>總覽</button>
+    <button data-view="new">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>上架</button>
+    <button data-view="list">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>商品</button>
+    <button data-view="subs">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v12H4zM4 7l8 6 8-6"/></svg>訂閱名單</button>
+    <button data-view="settings">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg>網站設定</button>
+    <div class="rail-foot">
+      <a href="/" target="_blank" rel="noopener">看網站</a>
+      <button id="logout" class="link">登出</button>
+    </div>
+  </nav>
+
+  <main class="content">
+    <p class="demo" id="demo" hidden>示範模式：還沒連上 Supabase，可以看看介面，但資料不會儲存。</p>
+
+    <!-- 總覽 -->
+    <section id="view-home" class="view">
+      <header class="vh"><h1 id="home-title">總覽</h1></header>
+      <div class="kpis" id="kpis"></div>
+      <div class="panels">
+        <div class="card"><h2>近 6 個月營業額</h2><div class="bars" id="bars"></div></div>
+        <div class="card"><h2>本月賣出</h2><ul class="mini" id="sold-list"></ul></div>
+        <div class="card"><h2>最多人看</h2><p class="hint">還沒賣掉的商品，照瀏覽次數排。看的人多卻沒人買，可以考慮降價。</p><ul class="mini" id="top-views"></ul></div>
+        <div class="card"><h2>放最久還沒賣</h2><p class="hint">上架超過 30 天的商品。</p><ul class="mini" id="stale"></ul></div>
+      </div>
+    </section>
+
+    <!-- 上架 / 編輯 -->
+    <section id="view-new" class="view" hidden>
+      <header class="vh"><h1 id="form-title">上架新商品</h1><button class="link" id="form-reset" hidden>取消編輯</button></header>
+      <form id="pform" class="pform" novalidate>
+        <div class="col">
+          <div class="drop" id="drop">
+            <input type="file" id="files" accept="image/*" multiple hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16l4-4 4 4 3-3 5 5M4 4h16v16H4zM15 8.5h.01"/></svg>
+            <p><b>把照片拖進來</b>，或 <button type="button" class="link" id="pick">選擇照片</button></p>
+            <small>第一張是封面。可以一次放很多張，會自動壓縮。</small>
+          </div>
+          <ul class="thumbs" id="thumbs"></ul>
+          <button type="button" class="btn ai" id="ai-btn" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>
+            <span>AI 幫我填寫</span></button>
+          <p class="hint" id="ai-msg" role="status"></p>
+        </div>
+
+        <div class="col fields">
+          <label class="full">商品名稱<input name="title" required maxlength="60" placeholder="例：Levi's 501 直筒牛仔褲"></label>
+          <fieldset class="seg full"><legend>類型</legend>
+            <label><input type="radio" name="type" value="二手" checked><span>二手</span></label>
+            <label><input type="radio" name="type" value="過季新品"><span>過季新品</span></label>
+          </fieldset>
+          <label>分類<select name="category"></select></label>
+          <label>尺寸<input name="size" placeholder="M、30、41"></label>
+          <label>售價（NT$）<input name="price" type="number" inputmode="numeric" min="0" required placeholder="必填"></label>
+          <label>原價（選填）<input name="original_price" type="number" inputmode="numeric" min="0" placeholder="會顯示刪除線"></label>
+          <label class="full">實際尺寸<input name="measurements" placeholder="例：肩寬 46、衣長 108 cm"></label>
+          <label class="full">狀況<input name="condition" placeholder="例：九成新，袖口輕微起毛"></label>
+          <label class="full">材質<input name="material" placeholder="選填"></label>
+          <label class="full">描述<textarea name="description" rows="4" placeholder="款式、版型、怎麼穿"></textarea></label>
+          <label>狀態<select name="status">
+            <option value="available">販售中</option><option value="reserved">保留中</option>
+            <option value="sold">已售出</option><option value="hidden">隱藏（不顯示）</option></select></label>
+          <label class="check"><input type="checkbox" name="featured"><span>放在首頁最前面（主打）</span></label>
+          <div class="actions full">
+            <button class="btn" type="submit" id="save-btn">上架</button>
+            <p class="err" id="form-err" role="alert"></p>
+          </div>
+        </div>
+      </form>
+    </section>
+
+    <!-- 商品列表 -->
+    <section id="view-list" class="view" hidden>
+      <header class="vh"><h1>商品</h1>
+        <div class="tools"><input type="search" id="list-q" placeholder="搜尋名稱或編號" aria-label="搜尋商品">
+          <select id="list-status" aria-label="狀態篩選"><option value="">全部狀態</option><option value="available">販售中</option><option value="reserved">保留中</option><option value="sold">已售出</option><option value="hidden">隱藏</option></select></div>
+      </header>
+      <div class="stats" id="stats"></div>
+      <ul class="plist" id="plist"></ul>
+    </section>
+
+    <!-- 訂閱名單 -->
+    <section id="view-subs" class="view" hidden>
+      <header class="vh"><h1>訂閱名單</h1>
+        <div class="tools"><select id="subs-filter" aria-label="篩選"><option value="">全部訂閱者</option><option value="bday">這個月生日</option></select><button class="btn ghost" id="subs-copy">複製 Email</button><button class="btn" id="subs-csv">下載 CSV</button></div>
+      </header>
+      <p class="hint subs-hint">客人在網站最下面留的 Email。要寄新品通知時，按「複製 Email」貼到 Gmail 的密件副本（BCC），或下載 CSV 匯入電子報工具。客人說不想收了，就在這裡刪掉。</p>
+      <ul class="plist" id="subs-list"></ul>
+    </section>
+
+    <!-- 網站設定 -->
+    <section id="view-settings" class="view" hidden>
+      <header class="vh"><h1>網站設定</h1></header>
+      <form id="sform" class="sform">
+        <div class="card">
+          <h2>跑馬燈</h2>
+          <p class="hint">一行一則活動，會在網站最上方輪流跑。留空就不顯示跑馬燈。</p>
+          <div class="mq-preview" id="mq-preview" aria-hidden="true"></div>
+          <textarea name="marquee" rows="4"></textarea>
+        </div>
+        <div class="card">
+          <h2>店名和 Logo</h2>
+          <label>店名<input name="store_name" required></label>
+          <div class="logo-row">
+            <div class="logo-box" id="logo-box"><img id="logo-img" alt="目前的 Logo"></div>
+            <div class="logo-actions">
+              <input type="file" id="logo-file" accept="image/png,image/jpeg,image/webp" hidden>
+              <button type="button" class="btn ghost" id="logo-pick">換 Logo 圖片</button>
+              <label class="check"><input type="checkbox" name="logo_invert"><span>Logo 是黑色線條（在黑底自動反白）</span></label>
+            </div>
+          </div>
+          <label>主色<span class="color"><input type="color" name="accent"><span id="accent-hex"></span></span></label>
+        </div>
+        <div class="card">
+          <h2>聯絡方式</h2>
+          <label>Instagram 網址<input name="ig_url" placeholder="https://instagram.com/你的帳號"></label>
+          <label>LINE 網址（選填）<input name="line_url" placeholder="https://line.me/ti/p/~你的ID"></label>
+          <label>tawk.to 網址<input name="tawk_src" placeholder="https://embed.tawk.to/xxxxxxxx/xxxxxxx"></label>
+          <p class="hint">在 tawk.to 後台的 Chat Widget 頁面，複製程式碼裡 <code>s1.src='…'</code> 引號中的網址貼上。</p>
+        </div>
+        <div class="card">
+          <h2>備份資料</h2>
+          <p class="hint">把所有商品、網站設定和訂閱名單下載成一個檔案，存到你的電腦或雲端硬碟。建議每個月按一次。照片會另外留在 Supabase，備份檔裡記著每張照片的網址。</p>
+          <button type="button" class="btn ghost" id="backup-btn">下載備份檔</button>
+        </div>
+        <div class="actions"><button class="btn" type="submit">儲存設定</button><p class="err" id="set-err" role="alert"></p></div>
+      </form>
+    </section>
+  </main>
+</div>
+
+<dialog class="sold-dlg" id="sold-dlg">
+  <form method="dialog" class="sold-form">
+    <h2>標記為已售出</h2>
+    <p id="sold-name"></p>
+    <label>成交價（NT$）<input type="number" inputmode="numeric" min="0" id="sold-price" required></label>
+    <p class="hint">有打折或議價就改成實際收到的金額，會算進本月業績。</p>
+    <div class="actions"><button class="btn" value="ok">確定賣出</button><button class="btn ghost" value="cancel" formnovalidate>取消</button></div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script type="module" src="/admin/admin.js"></script>
+</body>
+</html>

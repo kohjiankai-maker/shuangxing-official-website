@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>隱私權說明｜雙星 Vintage &amp; OUTLET</title>
+<link rel="icon" href="/assets/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Montserrat:wght@500;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/site.css">
+<style>
+.doc { padding: 56px 48px 96px; max-width: 760px; }
+.doc h1 { margin: 0 0 8px; font-size: 36px; font-weight: 900; }
+.doc .date { color: var(--muted); font-size: 14px; margin: 0 0 40px; }
+.doc h2 { font-size: 19px; margin: 36px 0 10px; }
+.doc p, .doc li { font-size: 16px; line-height: 1.9; color: #2e323b; }
+.doc ul { padding-left: 1.2em; margin: 0; }
+.doc table { width: 100%; border-collapse: collapse; font-size: 15px; margin-top: 8px; }
+.doc th, .doc td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--rule); vertical-align: top; line-height: 1.7; }
+.doc th { width: 30%; color: var(--muted); font-weight: 500; }
+@media (max-width: 860px) { .doc { padding: 32px 20px 72px; } .doc h1 { font-size: 28px; } }
+</style>
+</head>
+<body>
+<aside class="side" id="side"></aside>
+<main class="main">
+  <div class="marquee" id="marquee" role="marquee"></div>
+  <article class="doc">
+    <h1>隱私權說明</h1>
+    <p class="date">最後更新：2026 年 12 月 1 日</p>
+
+    <p>依照《個人資料保護法》第 8 條，在你訂閱新品通知之前，我們要先告訴你下面這些事。</p>
+
+    <h2>一、誰在蒐集你的資料</h2>
+    <p><span data-store>雙星 Vintage &amp; OUTLET</span>（以下稱「我們」）。</p>
+
+    <h2>二、為什麼要蒐集</h2>
+    <ul>
+      <li>每週寄新品上架通知給你。</li>
+      <li>你有留生日月份的話，生日那個月寄生日優惠給你。</li>
+    </ul>
+    <p>我們不會把你的資料拿去做其他用途，也不會賣給或交給任何人。</p>
+
+    <h2>三、蒐集哪些資料</h2>
+    <table>
+      <tr><th>Email</th><td>必填，用來寄通知。</td></tr>
+      <tr><th>稱呼</th><td>選填，寄信時稱呼你用。</td></tr>
+      <tr><th>生日月份</th><td>選填，只有月份，不收完整生日。</td></tr>
+    </table>
+    <p>我們不蒐集你的姓名全名、性別、電話或地址。</p>
+
+    <h2>四、資料存多久、存在哪裡、誰會用</h2>
+    <table>
+      <tr><th>期間</th><td>從你訂閱開始，到你要求取消為止。取消後我們會刪除你的資料。</td></tr>
+      <tr><th>地區</th><td>台灣。資料存放在我們使用的雲端資料庫服務 Supabase，伺服器位於日本東京。</td></tr>
+      <tr><th>對象</th><td>只有我們自己使用。雲端服務商只負責保管資料，不會使用你的資料。</td></tr>
+      <tr><th>方式</th><td>以 Email 寄送新品通知和生日優惠。</td></tr>
+    </table>
+
+    <h2>五、你的權利</h2>
+    <p>依照《個人資料保護法》第 3 條，你隨時可以要求我們：</p>
+    <ul>
+      <li>查詢或看你留了哪些資料，或給你一份複本</li>
+      <li>補充或更正資料</li>
+      <li>停止寄信給你，停止使用你的資料</li>
+      <li>刪除你的資料</li>
+    </ul>
+    <p>只要透過 IG 私訊、網站右下角的聊天，或直接回覆我們寄給你的信告訴我們就可以，我們會盡快處理。</p>
+
+    <h2>六、不提供資料會怎樣</h2>
+    <p>不提供 Email 就收不到新品通知，但完全不影響你逛網站或跟我們買東西。稱呼和生日月份不提供也沒關係，只是不會收到生日優惠。</p>
+
+    <h2>七、資料怎麼保護</h2>
+    <p>資料傳送時全程加密（https）。網站上的訪客無法看到任何人的資料，只有我們登入後台才看得到。</p>
+  </article>
+  <section class="how" id="how"></section>
+  <footer class="foot" id="foot"></footer>
+</main>
+<script type="module">
+import { mountShell } from '/assets/shell.js';
+const s = await mountShell();
+document.querySelectorAll('[data-store]').forEach((el) => { el.textContent = s.store_name; });
+document.title = `隱私權說明｜${s.store_name}`;
+</script>
+</body>
+</html>
