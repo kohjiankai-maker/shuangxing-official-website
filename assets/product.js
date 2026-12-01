@@ -1,5 +1,5 @@
 import { mountShell } from './shell.js';
-import { loadProduct, loadProducts, money, esc, wish, addView, isNew } from './data.js';
+import { loadProduct, loadProducts, money, esc, wish, addView, badgeOf } from './data.js';
 
 const ARROW_L = '<svg width="30" height="16" viewBox="0 0 28 16" fill="none" stroke="#000" stroke-width="1.8" aria-hidden="true"><path d="M27 8H2M8 1L1 8l7 7"/></svg>';
 const ARROW_R = '<svg width="30" height="16" viewBox="0 0 28 16" fill="none" stroke="#000" stroke-width="1.8" aria-hidden="true"><path d="M1 8h25M20 1l7 7-7 7"/></svg>';
@@ -13,37 +13,37 @@ const pd = document.getElementById('pd');
   const s = await mountShell();
   const p = id ? await loadProduct(id) : null;
   if (!p) {
-    pd.innerHTML = `<div class="pd-info"><h1>找不到這件商品</h1><p class="pd-desc">它可能已經下架了。</p><a class="btn" href="/">看其他商品</a></div>`;
+    pd.innerHTML = `<div class="pd-info"><h1>找不到這件商品</h1><p class="pd-desc">它可能已經下架了。</p><a class="btn" href="/shop.html">看其他商品</a></div>`;
     return;
   }
   document.title = `${p.title}｜${s.store_name}`;
 
   const others = (await loadProducts()).filter((o) => o.id !== p.id && o.status === 'available');
   const pairs = [...others.filter((o) => o.category !== p.category), ...others].slice(0, 2);
-  const imgs = p.images || [];
+  const imgs = p.images?.length ? p.images : (p.cutout ? [p.cutout] : []);
   const sold = p.status === 'sold';
-  const typeHref = `/?type=${encodeURIComponent(p.type)}`;
+  const typeHref = `/shop.html?type=${encodeURIComponent(p.type)}`;
 
   const spec = [['尺寸', [p.size, p.measurements].filter(Boolean).join('（') + (p.size && p.measurements ? '）' : '')], ['狀況', p.condition], ['材質', p.material], ['編號', '#' + p.no]]
     .filter(([, v]) => v);
 
   pd.innerHTML = `
     <div class="pd-info">
-      <nav class="crumbs" aria-label="路徑"><a href="/">首頁</a><span>/</span><a href="${typeHref}">${esc(p.type)}</a><span>/</span><a href="/?cat=${encodeURIComponent(p.category)}">${esc(p.category)}</a></nav>
-      <div class="pd-kicker">${p.status === 'available' && isNew(p) ? '<b class="new-badge">NEW</b> ' : ''}${esc(p.type)} ・ ${sold ? '已售出' : p.status === 'reserved' ? '保留中，可以私訊排候補' : '只有 1 件'}</div>
+      <nav class="crumbs" aria-label="路徑"><a href="/">首頁</a><span>/</span><a href="${typeHref}">${esc(p.type)}</a><span>/</span><a href="/shop.html?cat=${encodeURIComponent(p.category)}">${esc(p.category)}</a></nav>
+      <div class="pd-kicker">${p.status === 'available' && badgeOf(p) ? `<b class="new-badge">${esc(badgeOf(p))}</b> ` : ''}${esc(p.type)} ・ ${sold ? '已售出' : p.status === 'reserved' ? '保留中，可以私訊排候補' : '只有 1 件'}</div>
       <h1>${esc(p.title)}</h1>
       <div class="pd-price"><b>${money(p.price)}</b>${p.original_price ? `<s>${money(p.original_price)}</s>` : ''}</div>
       ${p.description ? `<p class="pd-desc">${esc(p.description)}</p>` : ''}
       <dl class="spec">${spec.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
       <div class="pd-actions">
-        ${sold ? '<a class="btn ghost" href="/">這件賣掉了，看其他商品</a>'
-          : `<button class="btn" id="want">我想要這件</button>
+        ${sold ? '<a class="btn ghost" href="/shop.html">這件賣掉了，看其他商品</a>'
+          : `<button class="btn" id="want">我感興趣</button>
              <button class="btn ghost" id="wish-btn" aria-pressed="false">加入想要清單</button>
              <button class="link-btn" id="ask">先私訊問問題</button>`}
       </div>
       <button class="share" id="share">${SHARE}分享給朋友</button>
       ${pairs.length ? `<div class="pairs"><h2>一起搭</h2>${pairs.map((o) => `
-        <a class="pair" href="/product.html?id=${encodeURIComponent(o.id)}"><div class="th">${o.images?.[0] ? `<img src="${esc(o.images[0])}" alt="" loading="lazy">` : ''}</div>
+        <a class="pair" href="/product.html?id=${encodeURIComponent(o.id)}"><div class="th">${(o.images?.[0] || o.cutout) ? `<img src="${esc(o.images?.[0] || o.cutout)}" alt="" loading="lazy">` : ''}</div>
         <div><span>${esc(o.title)}</span><small>${money(o.price)}</small></div></a>`).join('')}</div>` : ''}
     </div>
     <div class="gallery" id="gallery">

@@ -50,6 +50,13 @@
     <section id="view-home" class="view">
       <header class="vh"><h1 id="home-title">總覽</h1></header>
       <div class="kpis" id="kpis"></div>
+      <h2 class="sec">網站流量</h2>
+      <div class="kpis" id="traffic-kpis"></div>
+      <div class="panels">
+        <div class="card"><h2>近 14 天工作階段</h2><div class="bars bars14" id="traffic-bars"></div></div>
+        <div class="card"><h2>本月客人從哪裡來</h2><ul class="srcs" id="traffic-src"></ul><p class="hint">在 IG、FB 貼網址時，後面加上 <code>?utm_source=ig</code> 這類標記，來源會算得更準。</p></div>
+      </div>
+      <h2 class="sec">商品</h2>
       <div class="panels">
         <div class="card"><h2>近 6 個月營業額</h2><div class="bars" id="bars"></div></div>
         <div class="card"><h2>本月賣出</h2><ul class="mini" id="sold-list"></ul></div>
@@ -70,6 +77,17 @@
             <small>第一張是封面。可以一次放很多張，會自動壓縮。</small>
           </div>
           <ul class="thumbs" id="thumbs"></ul>
+          <div class="cut">
+            <div class="cut-box" id="cut-box"><span>衣架用去背圖（選用）</span></div>
+            <div class="cut-side">
+              <p class="hint">首頁衣架上會用這張。沒有的話，衣架上會用封面照片。原始照片不會被改動。</p>
+              <button type="button" class="btn ghost small" id="cut-auto" disabled>用封面自動去背</button>
+              <input type="file" id="cut-file" accept="image/png,image/webp" hidden>
+              <button type="button" class="btn ghost small" id="cut-pick">上傳自己的去背圖</button>
+              <button type="button" class="link" id="cut-clear" hidden>不用去背圖</button>
+              <p class="hint" id="cut-msg" role="status"></p>
+            </div>
+          </div>
           <button type="button" class="btn ai" id="ai-btn" disabled>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>
             <span>AI 幫我填寫</span></button>
@@ -90,6 +108,7 @@
           <label class="full">狀況<input name="condition" placeholder="例：九成新，袖口輕微起毛"></label>
           <label class="full">材質<input name="material" placeholder="選填"></label>
           <label class="full">描述<textarea name="description" rows="4" placeholder="款式、版型、怎麼穿"></textarea></label>
+          <label class="full">標籤（選填）<input name="badge" maxlength="10" placeholder="留空＝上架 7 天內自動顯示 NEW；也可以打 SALE、最後一件；打 - 就不顯示"></label>
           <label>狀態<select name="status">
             <option value="available">販售中</option><option value="reserved">保留中</option>
             <option value="sold">已售出</option><option value="hidden">隱藏（不顯示）</option></select></label>
@@ -133,13 +152,14 @@
         </div>
         <div class="card">
           <h2>店名和 Logo</h2>
-          <label>店名<input name="store_name" required></label>
+          <label>店名（完整）<input name="store_name" required></label>
+          <label>導覽列名稱（左上角 Logo 旁邊的字）<input name="nav_name" maxlength="12" placeholder="例：雙星"></label>
           <div class="logo-row">
             <div class="logo-box" id="logo-box"><img id="logo-img" alt="目前的 Logo"></div>
             <div class="logo-actions">
               <input type="file" id="logo-file" accept="image/png,image/jpeg,image/webp" hidden>
               <button type="button" class="btn ghost" id="logo-pick">換 Logo 圖片</button>
-              <label class="check"><input type="checkbox" name="logo_invert"><span>Logo 是黑色線條（在黑底自動反白）</span></label>
+              <label class="check"><input type="checkbox" name="logo_invert"><span>Logo 是白色線條（在淺色背景自動反黑）</span></label>
             </div>
           </div>
           <label>主色<span class="color"><input type="color" name="accent"><span id="accent-hex"></span></span></label>

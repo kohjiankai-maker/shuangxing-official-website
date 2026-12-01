@@ -81,6 +81,7 @@ function showLogin() {
 }
 
 async function enterApp() {
+  if (!demo) { try { localStorage.setItem('sx-is-admin', '1'); } catch {} }
   $('#login').hidden = true;
   $('#app').hidden = false;
   settings = await loadSettings();
@@ -91,7 +92,7 @@ async function enterApp() {
   setupList();
   setupSettings();
   setupSubs();
-  await Promise.all([refreshProducts(), refreshSubs()]);
+  await Promise.all([refreshProducts(), refreshSubs(), refreshTraffic()]);
 }
 
 $('#logout').addEventListener('click', async () => { if (sb) await sb.auth.signOut(); location.reload(); });
@@ -109,6 +110,7 @@ function show(view) {
 // ---------- 上架表單 ----------
 let photos = []; // { url?: 已上傳網址, blob?: 新照片, preview: 顯示用 }
 let editing = null; // 正在編輯的商品
+let cutout = null; // { url?: 已上傳網址, blob?: 新做的去背圖, preview }
 
 function renderThumbs() {
   const ul = $('#thumbs');
@@ -122,6 +124,47 @@ function renderThumbs() {
   $$('[data-del]', ul).forEach((b) => b.addEventListener('click', () => { photos.splice(+b.dataset.del, 1); renderThumbs(); }));
   $$('[data-cover]', ul).forEach((b) => b.addEventListener('click', () => { const [p] = photos.splice(+b.dataset.cover, 1); photos.unshift(p); renderThumbs(); }));
   $('#ai-btn').disabled = photos.length === 0;
+  $('#cut-auto').disabled = photos.length === 0;
+}
+
+function renderCut() {
+  const box = $('#cut-box');
+  box.innerHTML = cutout ? `<img src="${esc(cutout.preview)}" alt="去背預覽">` : '<span>衣架用去背圖（選用）</span>';
+  $('#cut-clear').hidden = !cutout;
+}
+
+// 把有透明背景的圖縮到最長邊 1200，存成 webp（保留透明）
+async function shrinkCut(src) {
+  const { blob } = await shrink(src, 1200, 'image/webp', 0.9);
+  return blob;
+}
+
+async function autoCut() {
+  const msg = $('#cut-msg');
+  const btn = $('#cut-auto');
+  if (!photos.length) return;
+  busy(btn, true, '去背中…');
+  msg.textContent = '第一次使用要下載去背工具（約 40 MB），請稍等；之後就會很快。';
+  try {
+    // IMG.LY 的去背工具，在你的瀏覽器裡執行，照片不會傳到別的地方
+    const { removeBackground } = await import('https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.7.0/+esm');
+    const src = (await shrink(photos[0].preview, 1600, 'image/png', 1)).blob;
+    const out = await removeBackground(src, {
+      model: 'isnet_quint8',
+      output: { format: 'image/png' },
+      progress: (key, cur, total) => { if (total) msg.textContent = `下載去背工具中… ${Math.round(cur / total * 100)}%`; },
+    });
+    const url = URL.createObjectURL(out);
+    const blob = await shrinkCut(url);
+    URL.revokeObjectURL(url);
+    cutout = { blob, preview: URL.createObjectURL(blob) };
+    renderCut();
+    msg.textContent = '好了！看一下邊緣，覺得不好看就按「不用去背圖」。';
+  } catch (e) {
+    msg.textContent = `自動去背失敗（${e.message || e}）。可以改用「上傳自己的去背圖」，或不用去背圖。`;
+  } finally {
+    busy(btn, false);
+  }
 }
 
 async function addFiles(files) {
@@ -142,7 +185,7 @@ async function addFiles(files) {
 
 function fillForm(p) {
   const f = $('#pform');
-  for (const k of ['title', 'category', 'size', 'price', 'original_price', 'measurements', 'condition', 'material', 'description', 'status']) {
+  for (const k of ['title', 'category', 'size', 'price', 'original_price', 'measurements', 'condition', 'material', 'description', 'badge', 'status']) {
     if (f.elements[k]) f.elements[k].value = p[k] ?? ({ status: 'available', category: CATEGORIES[0] }[k] || '');
   }
   $$('[name=type]', f).forEach((r) => { r.checked = r.value === (p.type || '二手'); });
@@ -152,6 +195,9 @@ function fillForm(p) {
 function resetForm() {
   editing = null;
   photos = [];
+  cutout = null;
+  renderCut();
+  $('#cut-msg').textContent = '';
   $('#pform').reset();
   fillForm({});
   renderThumbs();
@@ -166,6 +212,8 @@ function editProduct(p) {
   resetForm();
   editing = p;
   photos = (p.images || []).map((url) => ({ url, preview: url }));
+  cutout = p.cutout ? { url: p.cutout, preview: p.cutout } : null;
+  renderCut();
   fillForm(p);
   renderThumbs();
   $('#form-title').textContent = `編輯 #${p.no} ${p.title}`;
@@ -185,6 +233,21 @@ function setupForm() {
   document.addEventListener('paste', (e) => { if (!$('#view-new').hidden && e.clipboardData?.files?.length) addFiles(e.clipboardData.files); });
   $('#form-reset').addEventListener('click', resetForm);
   $('#ai-btn').addEventListener('click', runAI);
+  $('#cut-auto').addEventListener('click', () => {
+    if (demo) { $('#cut-msg').textContent = '示範模式不能去背。上線後按這裡，會用封面照自動做出去背圖。'; return; }
+    autoCut();
+  });
+  $('#cut-pick').addEventListener('click', () => $('#cut-file').click());
+  $('#cut-file').addEventListener('change', async (e) => {
+    const f = e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    const url = URL.createObjectURL(f);
+    try { const blob = await shrinkCut(url); cutout = { blob, preview: URL.createObjectURL(blob) }; renderCut(); $('#cut-msg').textContent = '已放上你的去背圖。'; }
+    catch { $('#cut-msg').textContent = '這張圖讀不出來，換一張試試。'; }
+    URL.revokeObjectURL(url);
+  });
+  $('#cut-clear').addEventListener('click', () => { cutout = null; renderCut(); $('#cut-msg').textContent = ''; });
   $('#pform').addEventListener('submit', saveProduct);
   resetForm();
 }
@@ -247,14 +310,16 @@ async function saveProduct(e) {
       condition: f.elements.condition.value.trim() || null,
       material: f.elements.material.value.trim() || null,
       description: f.elements.description.value.trim() || null,
+      badge: f.elements.badge.value.trim() || null,
       status: f.elements.status.value,
       featured: f.elements.featured.checked,
       images: urls,
+      cutout: cutout ? (cutout.url || await upload(cutout.blob, 'cutouts')) : null,
     };
     if (editing) {
       const { error } = await sb.from('products').update(row).eq('id', editing.id);
       if (error) throw error;
-      const removed = (editing.images || []).filter((u) => !urls.includes(u)).map(storagePath).filter(Boolean);
+      const removed = [...(editing.images || []).filter((u) => !urls.includes(u)), ...(editing.cutout && editing.cutout !== row.cutout ? [editing.cutout] : [])].map(storagePath).filter(Boolean);
       if (removed.length) await sb.storage.from('media').remove(removed);
       toast(`已儲存 #${editing.no}`);
     } else {
@@ -295,8 +360,8 @@ function renderList() {
   const ul = $('#plist');
   if (!list.length) { ul.innerHTML = `<li class="empty">${products.length ? '沒有符合的商品。' : '還沒有商品，到「上架」放第一件吧。'}</li>`; return; }
   ul.innerHTML = list.map((p) => `<li class="prow${p.status === 'sold' || p.status === 'hidden' ? ' dim' : ''}">
-    <div class="pth">${p.images?.[0] ? `<img src="${esc(p.images[0])}" alt="" loading="lazy">` : ''}</div>
-    <div class="pi"><div class="pt">${esc(p.title)}</div><div class="pm">#${p.no} ・ ${esc(p.type)} ・ ${esc(p.category)}${p.size ? ' ・ ' + esc(p.size) : ''}${p.featured ? ' ・ 主打' : ''}</div></div>
+    <div class="pth">${(p.images?.[0] || p.cutout) ? `<img src="${esc(p.images?.[0] || p.cutout)}" alt="" loading="lazy">` : ''}</div>
+    <div class="pi"><div class="pt">${esc(p.title)}</div><div class="pm">#${p.no} ・ ${esc(p.type)} ・ ${esc(p.category)}${p.size ? ' ・ ' + esc(p.size) : ''}${p.featured ? ' ・ 主打' : ''}${p.badge && p.badge !== '-' ? ' ・ 標籤：' + esc(p.badge) : ''}</div></div>
     <div class="pp">${money(p.price)}</div>
     <select data-id="${p.id}" data-s="${p.status}" aria-label="狀態">${Object.entries(STATUS).map(([k, l]) => `<option value="${k}"${p.status === k ? ' selected' : ''}>${l}</option>`).join('')}</select>
     <div class="pa"><button class="btn ghost small" data-edit="${p.id}">編輯</button><button class="btn ghost small" data-rm="${p.id}" aria-label="刪除 ${esc(p.title)}">刪除</button></div>
@@ -325,7 +390,7 @@ function renderList() {
     if (demo) { toast('示範模式不會儲存'); return; }
     const { error } = await sb.from('products').delete().eq('id', p.id);
     if (error) { toast('刪不了：' + error.message); return; }
-    const paths = (p.images || []).map(storagePath).filter(Boolean);
+    const paths = [...(p.images || []), ...(p.cutout ? [p.cutout] : [])].map(storagePath).filter(Boolean);
     if (paths.length) await sb.storage.from('media').remove(paths);
     toast(`已刪除 #${p.no}`);
     await refreshProducts();
@@ -394,6 +459,62 @@ function renderHome() {
   const days = (p) => Math.floor((Date.now() - new Date(p.created_at)) / 864e5);
   $('#stale').innerHTML = onSale.filter((p) => days(p) >= 30).sort((a, b) => days(b) - days(a)).slice(0, 5)
     .map((p) => row(p, `${days(p)} 天`, money(p.price))).join('') || none('沒有放超過 30 天的商品。');
+}
+
+// ---------- 網站流量 ----------
+let visits = [];
+const tpeDay = (d) => new Date(d.getTime() + 8 * 3600e3).toISOString().slice(0, 10);
+async function refreshTraffic() {
+  const since = tpeDay(new Date(Date.now() - 62 * 864e5));
+  if (demo) {
+    visits = [];
+    const srcs = ['Instagram', 'Facebook', 'Threads', 'LINE', 'Google', '直接造訪', '其他'];
+    const w = [9, 4, 3, 2, 2, 5, 1];
+    for (let i = 0; i < 62; i++) {
+      const day = tpeDay(new Date(Date.now() - i * 864e5));
+      const base = 6 + ((i * 7) % 11) + (new Date(Date.now() - i * 864e5).getDay() === 5 ? 14 : 0);
+      srcs.forEach((source, k) => { const s = Math.round(base * w[k] / 10); if (s) visits.push({ day, source, sessions: s, pageviews: Math.round(s * 3.4) }); });
+    }
+  } else {
+    const { data, error } = await sb.from('visits').select('*').gte('day', since);
+    if (error) { $('#traffic-kpis').innerHTML = `<p class="hint">流量資料讀不到（${esc(error.message)}）。請確認已經跑過第 2 次更新的資料庫設定。</p>`; return; }
+    visits = data || [];
+  }
+  renderTraffic();
+}
+
+function renderTraffic() {
+  const today = tpeDay(new Date());
+  const month = today.slice(0, 7);
+  const lastMonth = tpeDay(new Date(new Date(today + 'T00:00:00+08:00').setDate(0))).slice(0, 7);
+  const sum = (rows, k) => rows.reduce((t, r) => t + r[k], 0);
+  const tRows = visits.filter((v) => v.day === today);
+  const mRows = visits.filter((v) => v.day.startsWith(month));
+  const dom = today.slice(8, 10); // 只跟上個月的 1 號到同一天比
+  const lmRows = visits.filter((v) => v.day.startsWith(lastMonth) && v.day.slice(8, 10) <= dom);
+  const ms = sum(mRows, 'sessions'), mp = sum(mRows, 'pageviews'), lms = sum(lmRows, 'sessions');
+  const d = ms - lms;
+  $('#traffic-kpis').innerHTML = `
+    <div class="kpi main"><span>今日工作階段</span><b>${sum(tRows, 'sessions')}</b><small>瀏覽 ${sum(tRows, 'pageviews')} 頁</small></div>
+    <div class="kpi"><span>本月工作階段</span><b>${ms.toLocaleString('en-US')}</b>${lms ? `<small class="${d >= 0 ? 'up' : 'down'}">比上個月同期 ${d >= 0 ? '+' : '−'}${Math.abs(d).toLocaleString('en-US')}</small>` : '<small>&nbsp;</small>'}</div>
+    <div class="kpi"><span>本月瀏覽頁數</span><b>${mp.toLocaleString('en-US')}</b><small>&nbsp;</small></div>
+    <div class="kpi"><span>平均每次看幾頁</span><b>${ms ? (mp / ms).toFixed(1) : '0'}</b><small>越高代表越願意逛</small></div>`;
+
+  const days = [...Array(14)].map((_, i) => tpeDay(new Date(Date.now() - (13 - i) * 864e5)));
+  const per = days.map((dd) => sum(visits.filter((v) => v.day === dd), 'sessions'));
+  const max = Math.max(1, ...per);
+  $('#traffic-bars').innerHTML = days.map((dd, i) => {
+    const dow = '日一二三四五六'[new Date(dd + 'T00:00:00+08:00').getDay()];
+    return `<div class="bar${i === 13 ? ' now' : ''}" title="${dd}（${dow}）：${per[i]} 個工作階段"><em>${per[i] || ''}</em><i style="height:${Math.round(per[i] / max * 100)}%"></i><span>${dow}</span></div>`;
+  }).join('');
+
+  const by = {};
+  for (const r of mRows) by[r.source] = (by[r.source] || 0) + r.sessions;
+  const list = Object.entries(by).sort((a, b) => b[1] - a[1]);
+  const top = Math.max(1, ...list.map((x) => x[1]));
+  $('#traffic-src').innerHTML = list.length
+    ? list.map(([k, v]) => `<li><span>${esc(k)}</span><span class="sb"><i style="width:${Math.round(v / top * 100)}%"></i></span><b>${v} · ${Math.round(v / ms * 100)}%</b></li>`).join('')
+    : '<li class="hint">這個月還沒有資料。網站有人逛之後就會出現。</li>';
 }
 
 // ---------- 訂閱名單 ----------
@@ -484,6 +605,7 @@ let newLogo = null;
 function setupSettings() {
   const f = $('#sform');
   f.elements.store_name.value = settings.store_name || '';
+  f.elements.nav_name.value = settings.nav_name || '';
   f.elements.marquee.value = (settings.marquee || []).join('\n');
   f.elements.ig_url.value = settings.ig_url || '';
   f.elements.line_url.value = settings.line_url || '';
@@ -498,7 +620,7 @@ function setupSettings() {
     $('#mq-preview').textContent = lines.join('　　') || '（目前沒有活動，跑馬燈會隱藏）';
     $('#accent-hex').textContent = f.elements.accent.value.toUpperCase();
     document.documentElement.style.setProperty('--accent', f.elements.accent.value);
-    logoImg.classList.toggle('invert', f.elements.logo_invert.checked && (newLogo || settings.logo_url));
+    logoImg.classList.toggle('invert', !(newLogo || settings.logo_url) || f.elements.logo_invert.checked);
   };
   f.addEventListener('input', preview);
   preview();
@@ -523,6 +645,7 @@ function setupSettings() {
     try {
       const row = {
         store_name: f.elements.store_name.value.trim() || '雙星 Vintage & OUTLET',
+        nav_name: f.elements.nav_name.value.trim() || null,
         marquee: f.elements.marquee.value.split('\n').map((s) => s.trim()).filter(Boolean),
         ig_url: f.elements.ig_url.value.trim() || null,
         line_url: f.elements.line_url.value.trim() || null,

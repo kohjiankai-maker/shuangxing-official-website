@@ -14,23 +14,13 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Montserrat:wght@500;600;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/assets/site.css">
+<link rel="stylesheet" href="/assets/rail.css">
 </head>
-<body>
+<body class="home">
 <aside class="side" id="side"></aside>
 <main class="main">
   <div class="marquee" id="marquee" role="marquee"></div>
-  <div class="filters" id="filters" role="group" aria-label="分類"></div>
-  <div class="toolbar">
-    <label>排序<select id="sort"><option value="new">最新上架</option><option value="low">價格低到高</option><option value="high">價格高到低</option></select></label>
-    <label>尺寸<select id="size"><option value="">全部尺寸</option></select></label>
-  </div>
-  <section class="grid" id="grid" aria-live="polite"></section>
-  <section class="lead">
-    <h2>每件只有一件，<br>看上就私訊。</h2>
-    <a class="btn" href="#how">怎麼買？</a>
-  </section>
-  <section class="how" id="how"></section>
-  <footer class="foot" id="foot"></footer>
+  <section id="rail" aria-label="本週精選衣架"></section>
 </main>
 <script type="module" src="/assets/home.js"></script>
 </body>

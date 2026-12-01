@@ -1,41 +1,51 @@
 // 每一頁共用的部分：側欄、跑馬燈、購買說明、聊天、聯絡對話框
-import { loadSettings, applyTheme, esc, wish, loadProducts, money } from './data.js';
+import { loadSettings, applyTheme, esc, wish, loadProducts, money, trackVisit } from './data.js';
 
 const ICON_CHAT = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>';
-const ICON_MENU = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
+const ICON_MENU = '<svg width="25" height="13" viewBox="0 0 25 13" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true"><path d="M0 .5h25M0 6.5h25M0 12.5h25"/></svg>';
 const ICON_INFO = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg>';
 
 export async function mountShell({ active = '' } = {}) {
+  trackVisit();
   const s = await loadSettings();
   applyTheme(s);
   const logo = s.logo_url || '/assets/logo.png';
   const nameHtml = esc(s.store_name).replace(/\s+(?=Vintage)/, ' <br>');
   const navLink = (href, label, key) => `<a href="${href}"${active === key ? ' aria-current="page"' : ''}>${label}</a>`;
 
-  document.getElementById('side').innerHTML = `
-    <a class="brand" href="/"><img src="${esc(logo)}" alt="${esc(s.store_name)}"${s.logo_url && s.logo_invert ? ' class="invert"' : ''}><span>${nameHtml}</span></a>
-    <button class="menu-btn" aria-label="選單" aria-expanded="false">${ICON_MENU}</button>
+  const side = document.getElementById('side');
+  side.innerHTML = `
+    <a class="brand" href="/"><img src="${esc(logo)}" alt=""${s.logo_url ? ` class="custom${s.logo_invert ? ' invert' : ''}"` : ''}><span>${esc(s.nav_name || String(s.store_name).split(/\s+/)[0])}</span></a>
+    <button class="menu-btn" aria-label="選單" aria-expanded="false">選單 ${ICON_MENU}</button>
     <nav class="nav-main" aria-label="商品分類">
-      ${navLink('/', '全部商品', 'all')}
-      ${navLink('/?type=二手', '二手', '二手')}
-      ${navLink('/?type=過季新品', '過季新品', '過季新品')}
-      ${navLink('/?cat=鞋與配件', '鞋與配件', '鞋與配件')}
+      ${navLink('/shop.html', '全部商品', 'all')}
+      ${navLink('/shop.html?type=二手', '二手', '二手')}
+      ${navLink('/shop.html?type=過季新品', '過季新品', '過季新品')}
+      ${navLink('/shop.html?cat=鞋與配件', '鞋與配件', '鞋與配件')}
     </nav>
-    <nav class="nav-sub" aria-label="說明">
+    <nav class="nav-sub" aria-label="其他">
+      <button type="button" class="search-toggle">搜尋</button>
       <button type="button" class="wish-link" id="wish-open">想要清單 <span class="wish-count" id="wish-count"></span></button>
-      <a href="#how">如何購買</a>
-      ${s.ig_url ? `<a class="hot" href="${esc(s.ig_url)}" target="_blank" rel="noopener">IG 私訊我</a>` : ''}
+      <a href="${document.getElementById('how') ? '#how' : '/shop.html#how'}">如何購買</a>
+      ${s.ig_url ? `<a class="hot" href="${esc(s.ig_url)}" target="_blank" rel="noopener">Instagram</a>` : ''}
       ${s.line_url ? `<a href="${esc(s.line_url)}" target="_blank" rel="noopener">LINE</a>` : ''}
     </nav>
-    <form class="search" action="/" role="search"><input name="q" placeholder="搜尋商品…" aria-label="搜尋商品"></form>`;
+    <form class="search" action="/shop.html" role="search"><input name="q" placeholder="搜尋商品名稱、編號" aria-label="搜尋商品"></form>`;
 
-  const side = document.getElementById('side');
   const menuBtn = side.querySelector('.menu-btn');
   menuBtn.addEventListener('click', () => {
     const open = side.classList.toggle('open');
     menuBtn.setAttribute('aria-expanded', String(open));
   });
+  side.querySelector('.search-toggle').addEventListener('click', () => {
+    side.classList.toggle('searching');
+    if (side.classList.contains('searching')) side.querySelector('.search input').focus();
+  });
   side.querySelectorAll('a[href="#how"]').forEach((a) => a.addEventListener('click', () => side.classList.remove('open')));
+  const isHome = document.body.classList.contains('home');
+  const paintNav = () => side.classList.toggle('solid', !isHome || scrollY > innerHeight - 120);
+  addEventListener('scroll', paintNav, { passive: true });
+  paintNav();
 
   const lines = (s.marquee || []).filter(Boolean);
   const mq = document.getElementById('marquee');
@@ -48,7 +58,8 @@ export async function mountShell({ active = '' } = {}) {
     mq.remove();
   }
 
-  document.getElementById('how').innerHTML = `
+  const howEl = document.getElementById('how');
+  if (howEl) howEl.innerHTML = `
     <h2>購買說明</h2>
     <ol>
       <li><span class="n">1</span><span class="t">找到喜歡的</span><span class="d">逛逛商品，看好尺寸和狀況。每件只有一件，看上了就早點下手。</span></li>
@@ -70,7 +81,8 @@ export async function mountShell({ active = '' } = {}) {
     </form>
     <div class="notice">${ICON_INFO}<p><strong>提醒：商品售出後無法退換貨。</strong>因為都是二手或過季商品，下單前請看清楚照片、尺寸和狀況說明，有任何問題先私訊問我。</p></div>`;
 
-  document.getElementById('foot').innerHTML = `© ${new Date().getFullYear()} ${esc(s.store_name)}　<a href="/privacy.html">隱私權說明</a>`;
+  const footEl = document.getElementById('foot');
+  if (footEl) footEl.innerHTML = `© ${new Date().getFullYear()} ${esc(s.store_name)}　<a href="/privacy.html">隱私權說明</a>`;
 
   setupChat(s);
   setupContactDialog(s);
@@ -119,11 +131,11 @@ function setupContactDialog(s) {
 
   window.openContact = async (product, intent = 'want') => {
     const text = product.list
-      ? `你好，我想要這 ${product.list.length} 件：\n${product.list.map((p) => `#${p.no} ${p.title} ${money(p.price)}`).join('\n')}\n合計 ${money(product.total)}，還有嗎？`
+      ? `你好，我對這 ${product.list.length} 件有興趣：\n${product.list.map((p) => `#${p.no} ${p.title} ${money(p.price)}`).join('\n')}\n合計 ${money(product.total)}，還有嗎？`
       : intent === 'ask'
         ? `你好，想問一下「${product.title}」（編號 #${product.no}）：`
-        : `你好，我想要「${product.title}」（編號 #${product.no}），還有嗎？`;
-    dlg.querySelector('h2').textContent = product.list ? `想要這 ${product.list.length} 件？私訊我` : intent === 'ask' ? '有問題？私訊問我' : '想要這件？私訊我';
+        : `你好，我對「${product.title}」（編號 #${product.no}）有興趣，還有嗎？`;
+    dlg.querySelector('h2').textContent = product.list ? `對這 ${product.list.length} 件有興趣？私訊我` : intent === 'ask' ? '有問題？私訊問我' : '對這件有興趣？私訊我';
     dlg.querySelector('#contact-msg').textContent = text;
     const note = dlg.querySelector('#contact-copied');
     try { await navigator.clipboard.writeText(text); note.textContent = '已幫你複製這段話，私訊時直接貼上就好。'; }
@@ -180,13 +192,13 @@ function setupWish(s) {
       <button class="close" aria-label="關閉">×</button>
       <h2 id="wish-title">想要清單</h2>
       ${items.length ? `<ul class="wish-list">${items.map((p) => `<li${p.status === 'sold' ? ' class="gone"' : ''}>
-          <a href="/product.html?id=${encodeURIComponent(p.id)}" class="th">${p.images?.[0] ? `<img src="${esc(p.images[0])}" alt="">` : ''}</a>
+          <a href="/product.html?id=${encodeURIComponent(p.id)}" class="th">${(p.images?.[0] || p.cutout) ? `<img src="${esc(p.images?.[0] || p.cutout)}" alt="">` : ''}</a>
           <div><a href="/product.html?id=${encodeURIComponent(p.id)}">${esc(p.title)}</a>
             <small>#${p.no} ・ ${p.status === 'sold' ? '已售出' : p.status === 'reserved' ? '保留中' : money(p.price)}</small></div>
           <button class="rm" data-rm="${esc(p.id)}" aria-label="從清單移除 ${esc(p.title)}">×</button></li>`).join('')}</ul>
         <div class="wish-total"><span>${buyable.length} 件</span><b>${money(total)}</b></div>
-        ${buyable.length ? '<button class="btn" id="wish-send">私訊我要這些</button>' : '<p>清單裡的商品都賣掉了，去逛逛新的吧。</p>'}`
-      : '<p>還是空的。在商品頁按「加入想要清單」，看好了再一次私訊我。</p><a class="btn ghost" href="/">去逛逛</a>'}
+        ${buyable.length ? '<button class="btn" id="wish-send">私訊詢問這些</button>' : '<p>清單裡的商品都賣掉了，去逛逛新的吧。</p>'}`
+      : '<p>還是空的。在商品頁按「加入想要清單」，看好了再一次私訊我。</p><a class="btn ghost" href="/shop.html">去逛逛</a>'}
     </div>`;
     dlg.querySelector('.close').addEventListener('click', () => dlg.close());
     dlg.querySelectorAll('[data-rm]').forEach((b) => b.addEventListener('click', () => { wish.remove(b.dataset.rm); render(); }));
@@ -197,7 +209,7 @@ function setupWish(s) {
   };
 
   document.getElementById('wish-open').addEventListener('click', async () => {
-    document.getElementById('side').classList.remove('open');
+    document.getElementById('side').classList.remove('open', 'searching');
     await render();
     dlg.showModal();
   });

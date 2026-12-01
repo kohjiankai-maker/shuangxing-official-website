@@ -46,6 +46,8 @@ create policy "admin writes products" on public.products
 alter table public.products add column if not exists sold_price integer;
 alter table public.products add column if not exists sold_at timestamptz;
 alter table public.products add column if not exists views integer not null default 0;
+alter table public.products add column if not exists badge text;
+alter table public.products add column if not exists cutout text;
 
 -- 改成「已售出」時自動記下成交日期；成交價沒填就用售價。改回其他狀態就清掉。
 create or replace function public.track_sale() returns trigger
@@ -74,7 +76,7 @@ grant execute on function public.add_view(uuid) to anon, authenticated;
 -- 成交價、成交日期、瀏覽數不給一般訪客看（業績只有你在後台看得到）
 revoke select on public.products from anon;
 grant select (id, no, title, type, category, price, original_price, size, measurements,
-  condition, material, description, images, status, featured, created_at) on public.products to anon;
+  condition, material, description, images, cutout, badge, status, featured, created_at) on public.products to anon;
 
 -- 3. 網站設定（只有一列）
 create table if not exists public.settings (
@@ -86,9 +88,11 @@ create table if not exists public.settings (
   ig_url text,
   line_url text,
   tawk_src text,
-  accent text not null default '#FF6A2B',
+  accent text not null default '#A51C24',
+  nav_name text,
   updated_at timestamptz not null default now()
 );
+alter table public.settings add column if not exists nav_name text;
 insert into public.settings (id, marquee)
 values (1, array['每週五更新商品', '滿 NT$2,000 免運'])
 on conflict (id) do nothing;
@@ -118,6 +122,31 @@ drop policy if exists "admin reads subscribers" on public.subscribers;
 create policy "admin reads subscribers" on public.subscribers for select using (public.is_admin());
 drop policy if exists "admin deletes subscribers" on public.subscribers;
 create policy "admin deletes subscribers" on public.subscribers for delete using (public.is_admin());
+
+-- 網站流量（工作階段、瀏覽頁數、從哪裡來）。只記數字，不記任何個人資料。
+create table if not exists public.visits (
+  day date not null,
+  source text not null,
+  sessions integer not null default 0,
+  pageviews integer not null default 0,
+  primary key (day, source)
+);
+alter table public.visits enable row level security;
+drop policy if exists "admin reads visits" on public.visits;
+create policy "admin reads visits" on public.visits for select using (public.is_admin());
+grant select on public.visits to authenticated;
+
+create or replace function public.add_visit(src text, is_new boolean) returns void
+language sql security definer set search_path = public as $$
+  insert into public.visits (day, source, sessions, pageviews)
+  values ((now() at time zone 'Asia/Taipei')::date,
+          case when src in ('Instagram','Facebook','Threads','LINE','Google','直接造訪','其他') then src else '其他' end,
+          case when is_new then 1 else 0 end, 1)
+  on conflict (day, source) do update
+    set sessions = public.visits.sessions + excluded.sessions,
+        pageviews = public.visits.pageviews + 1;
+$$;
+grant execute on function public.add_visit(text, boolean) to anon, authenticated;
 
 -- 5. 照片空間（公開讀取，只有管理員能上傳和刪除）
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
