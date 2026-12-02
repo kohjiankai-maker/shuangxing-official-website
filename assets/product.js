@@ -1,5 +1,5 @@
 import { mountShell } from './shell.js';
-import { loadProduct, loadProducts, money, esc, wish, addView, badgeOf } from './data.js';
+import { loadProduct, loadProducts, money, esc, wish, addView, badgeOf, promosFor } from './data.js';
 
 const ARROW_L = '<svg width="30" height="16" viewBox="0 0 28 16" fill="none" stroke="#000" stroke-width="1.8" aria-hidden="true"><path d="M27 8H2M8 1L1 8l7 7"/></svg>';
 const ARROW_R = '<svg width="30" height="16" viewBox="0 0 28 16" fill="none" stroke="#000" stroke-width="1.8" aria-hidden="true"><path d="M1 8h25M20 1l7 7-7 7"/></svg>';
@@ -33,12 +33,13 @@ const pd = document.getElementById('pd');
       <div class="pd-kicker">${p.status === 'available' && badgeOf(p) ? `<b class="new-badge">${esc(badgeOf(p))}</b> ` : ''}${esc(p.type)} ・ ${sold ? '已售出' : p.status === 'reserved' ? '保留中，可以私訊排候補' : '只有 1 件'}</div>
       <h1>${esc(p.title)}</h1>
       <div class="pd-price"><b>${money(p.price)}</b>${p.original_price ? `<s>${money(p.original_price)}</s>` : ''}</div>
+      ${!sold ? promosFor(p, s.promos).map((pr) => `<a class="promo-tag" href="/shop.html?p=${encodeURIComponent(pr.id)}">${esc(pr.name)}<span>看活動</span></a>`).join('') : ''}
       ${p.description ? `<p class="pd-desc">${esc(p.description)}</p>` : ''}
       <dl class="spec">${spec.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
       <div class="pd-actions">
         ${sold ? '<a class="btn ghost" href="/shop.html">這件賣掉了，看其他商品</a>'
           : `<button class="btn" id="want">我感興趣</button>
-             <button class="btn ghost" id="wish-btn" aria-pressed="false">加入想要清單</button>
+             <button class="btn ghost" id="wish-btn" aria-pressed="false">加入購物車</button>
              <button class="link-btn" id="ask">先私訊問問題</button>`}
       </div>
       <button class="share" id="share">${SHARE}分享給朋友</button>
@@ -100,20 +101,12 @@ const pd = document.getElementById('pd');
     const paint = () => {
       const on = wish.has(p.id);
       wb.setAttribute('aria-pressed', String(on));
-      wb.textContent = on ? '已在想要清單（再按一次移除）' : '加入想要清單';
+      wb.textContent = on ? '已在購物車（再按一次移除）' : '加入購物車';
     };
     paint();
     wb.addEventListener('click', () => {
       const on = wish.toggle(p.id);
       paint();
-      if (on) {
-        let t = document.getElementById('wish-toast');
-        if (!t) { t = document.createElement('div'); t.id = 'wish-toast'; t.className = 'wish-toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
-        t.innerHTML = `已加入想要清單（${wish.ids().length} 件）<button type="button">查看清單</button>`;
-        t.querySelector('button').onclick = () => window.openWish();
-        t.classList.add('show');
-        clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 3500);
-      }
     });
     window.addEventListener('wish-change', paint);
   }

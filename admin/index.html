@@ -33,6 +33,12 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>上架</button>
     <button data-view="list">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>商品</button>
+    <button data-view="inq">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h3l2.4 11h10.2L21 7H7M10 20h.01M18 20h.01"/></svg>購物車詢問<span class="rail-badge" id="inq-badge" hidden></span></button>
+    <button data-view="series">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h7v7H4zM13 5h7v7h-7zM4 14h7v6H4zM13 14h7v6h-7z"/></svg>系列</button>
+    <button data-view="promo">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12l9-9h9v9l-9 9zM16.5 7.5h.01"/></svg>活動與彈窗</button>
     <button data-view="subs">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v12H4zM4 7l8 6 8-6"/></svg>訂閱名單</button>
     <button data-view="settings">
@@ -112,6 +118,7 @@
           <label>狀態<select name="status">
             <option value="available">販售中</option><option value="reserved">保留中</option>
             <option value="sold">已售出</option><option value="hidden">隱藏（不顯示）</option></select></label>
+          <fieldset class="full series-pick"><legend>系列（可以選很多個，選了才能參加該系列的活動）</legend><div id="series-checks"></div></fieldset>
           <label class="check"><input type="checkbox" name="featured"><span>放在首頁最前面（主打）</span></label>
           <div class="actions full">
             <button class="btn" type="submit" id="save-btn">上架</button>
@@ -129,6 +136,78 @@
       </header>
       <div class="stats" id="stats"></div>
       <ul class="plist" id="plist"></ul>
+    </section>
+
+    <!-- 購物車詢問 -->
+    <section id="view-inq" class="view" hidden>
+      <header class="vh"><h1>購物車詢問</h1>
+        <div class="tools"><select id="inq-filter" aria-label="篩選"><option value="todo">還沒處理</option><option value="">全部</option></select></div>
+      </header>
+      <p class="hint subs-hint">客人在購物車按「送出詢問」後會出現在這裡。客人私訊時會給你購物車編號（例：K7Q2），用編號對就知道他要哪些。只有商品和金額，沒有客人的個人資料。處理完按「完成」。</p>
+      <ul class="inq-list" id="inq-list"></ul>
+    </section>
+
+    <!-- 系列 -->
+    <section id="view-series" class="view" hidden>
+      <header class="vh"><h1>系列</h1></header>
+      <div class="card">
+        <h2>新增系列</h2>
+        <form class="inline-form" id="series-form">
+          <input name="name" maxlength="20" placeholder="例：冬季外套、古著襯衫" required aria-label="系列名稱">
+          <label class="check"><input type="checkbox" name="in_nav" checked><span>放在網站上方選單</span></label>
+          <button class="btn" type="submit">新增</button>
+        </form>
+        <p class="hint">系列是你自己分的組，跟「分類」不一樣，一件商品可以放進很多個系列。到「上架」編輯商品時勾選要放進哪些系列。</p>
+      </div>
+      <ul class="plist" id="series-list"></ul>
+    </section>
+
+    <!-- 活動與彈窗 -->
+    <section id="view-promo" class="view" hidden>
+      <header class="vh"><h1>活動與彈窗</h1></header>
+      <div class="card">
+        <h2>組合折扣（A＋B）</h2>
+        <p class="hint">客人購物車裡同時有 A 系列和 B 系列的商品，每一組就打折。A 和 B 選同一個系列＝「這個系列任選兩件」。選「全店」＝任何商品都算。購物車會自動算好折扣，也會提醒客人「再挑一件就能享折扣」。</p>
+        <form class="promo-form" id="promo-form">
+          <label class="full">活動名稱（客人會看到）<input name="name" maxlength="30" required placeholder="例：外套＋褲裙 88 折"></label>
+          <label>A 系列<select name="coll_a"></select></label>
+          <label>B 系列<select name="coll_b"></select></label>
+          <label>折數<span class="rate"><input name="rate" type="number" inputmode="numeric" min="50" max="99" value="88" required> 折</span></label>
+          <label>開始日期（選填）<input name="starts_on" type="date"></label>
+          <label>結束日期（選填）<input name="ends_on" type="date"></label>
+          <div class="actions full"><button class="btn" type="submit" id="promo-save">新增活動</button><button class="link" type="button" id="promo-cancel" hidden>取消編輯</button></div>
+        </form>
+        <ul class="plist" id="promo-list"></ul>
+      </div>
+      <form class="card" id="ship-form">
+        <h2>滿額免運</h2>
+        <div class="inline-form"><label class="rate">滿 NT$ <input name="free_ship_min" type="number" inputmode="numeric" min="0" placeholder="例：2000"> 免運</label><button class="btn" type="submit">儲存</button></div>
+        <p class="hint">購物車會顯示「再買 NT$xxx 免運」。留空＝不顯示。記得跑馬燈的文字也一起改。</p>
+      </form>
+      <form class="card" id="pop-form">
+        <h2>活動彈窗</h2>
+        <p class="hint">客人打開網站 1 秒後跳出來，每個人只會看到一次。改了內容再儲存，大家會再看到一次新的。</p>
+        <label class="check"><input type="checkbox" name="popup_on"><span>開啟彈窗</span></label>
+        <div class="pop-edit">
+          <div class="pop-fields">
+            <div class="pop-step"><b>1. 上傳海報</b><span class="hint">用 Canva 做好，建議 4:5 直式（例：1080×1350）。有海報就整張當彈窗。</span>
+              <div class="logo-actions row">
+                <input type="file" id="pop-file" accept="image/png,image/jpeg,image/webp" hidden>
+                <button type="button" class="btn ghost" id="pop-pick">上傳海報</button>
+                <button type="button" class="btn ghost" id="pop-del" hidden>拿掉海報</button>
+              </div></div>
+            <label><b class="pop-step-t">2. 點海報要去哪</b><select name="popup_btn_pick"></select></label>
+            <input name="popup_btn_link" type="hidden">
+            <details class="pop-more"><summary>沒有海報的話：改用文字卡片</summary>
+              <label>標題<input name="popup_title" maxlength="30" placeholder="例：冬季外套＋褲裙 88 折"></label>
+              <label>內文<textarea name="popup_text" rows="3" maxlength="160" placeholder="可以換行"></textarea></label>
+              <label>按鈕文字<input name="popup_btn_text" maxlength="16" placeholder="例：去挑一組"></label>
+            </details>
+          </div>
+          <div class="pop-prev" aria-label="彈窗預覽"><div class="pop-card" id="pop-prev"></div></div>
+        </div>
+        <div class="actions"><button class="btn" type="submit">儲存彈窗</button><p class="err" id="pop-err" role="alert"></p></div>
+      </form>
     </section>
 
     <!-- 訂閱名單 -->
@@ -167,7 +246,20 @@
         <div class="card">
           <h2>聯絡方式</h2>
           <label>Instagram 網址<input name="ig_url" placeholder="https://instagram.com/你的帳號"></label>
-          <label>LINE 網址（選填）<input name="line_url" placeholder="https://line.me/ti/p/~你的ID"></label>
+          <fieldset class="line-set">
+            <legend>LINE（還沒開可以先空著，填了哪個網站就顯示哪個）</legend>
+            <label>LINE ID<input name="line_id" placeholder="例：@shuangxing"></label>
+            <label>加好友連結<input name="line_url" placeholder="https://lin.ee/xxxx"></label>
+            <div class="logo-row">
+              <div class="logo-box qr-box"><img id="qr-img" alt="LINE QR Code" hidden><span id="qr-empty">未上傳</span></div>
+              <div class="logo-actions">
+                <input type="file" id="qr-file" accept="image/png,image/jpeg,image/webp" hidden>
+                <button type="button" class="btn ghost" id="qr-pick">上傳 QR Code</button>
+                <button type="button" class="btn ghost" id="qr-del" hidden>移除 QR Code</button>
+              </div>
+            </div>
+            <p class="hint">LINE 官方帳號後台 →「加入好友」頁面，可以下載 QR Code 和複製連結。只填 ID 也可以，網站會自動做成加好友按鈕。</p>
+          </fieldset>
           <label>tawk.to 網址<input name="tawk_src" placeholder="https://embed.tawk.to/xxxxxxxx/xxxxxxx"></label>
           <p class="hint">在 tawk.to 後台的 Chat Widget 頁面，複製程式碼裡 <code>s1.src='…'</code> 引號中的網址貼上。</p>
         </div>

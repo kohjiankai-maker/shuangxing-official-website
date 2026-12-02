@@ -1,4 +1,4 @@
-import { getClient, loadSettings, loadProducts, money, esc, CATEGORIES, STATUS } from '/assets/data.js';
+import { getClient, loadSettings, loadProducts, loadCollections, loadPromos, rateText, money, esc, CATEGORIES, STATUS } from '/assets/data.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -92,7 +92,12 @@ async function enterApp() {
   setupList();
   setupSettings();
   setupSubs();
-  await Promise.all([refreshProducts(), refreshSubs(), refreshTraffic()]);
+  setupSeries();
+  setupPromo();
+  setupInq();
+  await refreshSeries();
+  await refreshProducts();
+  await Promise.all([refreshSubs(), refreshTraffic(), refreshPromos(), refreshInq()]);
 }
 
 $('#logout').addEventListener('click', async () => { if (sb) await sb.auth.signOut(); location.reload(); });
@@ -190,6 +195,7 @@ function fillForm(p) {
   }
   $$('[name=type]', f).forEach((r) => { r.checked = r.value === (p.type || '二手'); });
   f.elements.featured.checked = !!p.featured;
+  renderSeriesChecks(p.series || []);
 }
 
 function resetForm() {
@@ -313,6 +319,7 @@ async function saveProduct(e) {
       badge: f.elements.badge.value.trim() || null,
       status: f.elements.status.value,
       featured: f.elements.featured.checked,
+      series: $$('#series-checks input:checked').map((c) => c.value),
       images: urls,
       cutout: cutout ? (cutout.url || await upload(cutout.blob, 'cutouts')) : null,
     };
@@ -347,6 +354,7 @@ async function refreshProducts() {
   catch (e) { toast('商品載入失敗：' + e.message); products = []; }
   renderList();
   renderHome();
+  if (typeof series !== 'undefined') renderSeries();
 }
 
 function renderList() {
@@ -361,7 +369,7 @@ function renderList() {
   if (!list.length) { ul.innerHTML = `<li class="empty">${products.length ? '沒有符合的商品。' : '還沒有商品，到「上架」放第一件吧。'}</li>`; return; }
   ul.innerHTML = list.map((p) => `<li class="prow${p.status === 'sold' || p.status === 'hidden' ? ' dim' : ''}">
     <div class="pth">${(p.images?.[0] || p.cutout) ? `<img src="${esc(p.images?.[0] || p.cutout)}" alt="" loading="lazy">` : ''}</div>
-    <div class="pi"><div class="pt">${esc(p.title)}</div><div class="pm">#${p.no} ・ ${esc(p.type)} ・ ${esc(p.category)}${p.size ? ' ・ ' + esc(p.size) : ''}${p.featured ? ' ・ 主打' : ''}${p.badge && p.badge !== '-' ? ' ・ 標籤：' + esc(p.badge) : ''}</div></div>
+    <div class="pi"><div class="pt">${esc(p.title)}</div><div class="pm">#${p.no} ・ ${esc(p.type)} ・ ${esc(p.category)}${p.size ? ' ・ ' + esc(p.size) : ''}${p.featured ? ' ・ 主打' : ''}${(p.series || []).map((id) => series.find((c) => c.id === id)).filter(Boolean).map((c) => ' ・ ' + esc(c.name)).join('')}${p.badge && p.badge !== '-' ? ' ・ 標籤：' + esc(p.badge) : ''}</div></div>
     <div class="pp">${money(p.price)}</div>
     <select data-id="${p.id}" data-s="${p.status}" aria-label="狀態">${Object.entries(STATUS).map(([k, l]) => `<option value="${k}"${p.status === k ? ' selected' : ''}>${l}</option>`).join('')}</select>
     <div class="pa"><button class="btn ghost small" data-edit="${p.id}">編輯</button><button class="btn ghost small" data-rm="${p.id}" aria-label="刪除 ${esc(p.title)}">刪除</button></div>
@@ -566,7 +574,7 @@ async function downloadBackup() {
       if (error) throw error;
       all = data;
     }
-    const data = { exported_at: new Date().toISOString(), store: settings.store_name, settings, products: all, subscribers: subs };
+    const data = { exported_at: new Date().toISOString(), store: settings.store_name, settings, products: all, collections: series, promos, subscribers: subs, inquiries: inqs };
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
     a.download = `雙星備份-${new Date().toISOString().slice(0, 10)}.json`;
@@ -601,6 +609,7 @@ function setupSubs() {
 
 // ---------- 網站設定 ----------
 let newLogo = null;
+let newQr = null; // Blob、'remove' 或 null
 
 function setupSettings() {
   const f = $('#sform');
@@ -609,6 +618,7 @@ function setupSettings() {
   f.elements.marquee.value = (settings.marquee || []).join('\n');
   f.elements.ig_url.value = settings.ig_url || '';
   f.elements.line_url.value = settings.line_url || '';
+  f.elements.line_id.value = settings.line_id || '';
   f.elements.tawk_src.value = settings.tawk_src || '';
   f.elements.accent.value = settings.accent || '#FF6A2B';
   f.elements.logo_invert.checked = !!settings.logo_invert;
@@ -624,6 +634,23 @@ function setupSettings() {
   };
   f.addEventListener('input', preview);
   preview();
+
+  const qrImg = $('#qr-img');
+  const paintQr = (src) => {
+    qrImg.hidden = !src; if (src) qrImg.src = src;
+    $('#qr-empty').hidden = !!src; $('#qr-del').hidden = !src;
+  };
+  paintQr(settings.line_qr_url);
+  $('#qr-pick').addEventListener('click', () => $('#qr-file').click());
+  $('#qr-file').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const { blob } = await shrink(URL.createObjectURL(file), 600, 'image/png', 1);
+    newQr = blob;
+    paintQr(URL.createObjectURL(blob));
+    e.target.value = '';
+  });
+  $('#qr-del').addEventListener('click', () => { newQr = 'remove'; paintQr(null); });
 
   $('#logo-pick').addEventListener('click', () => $('#logo-file').click());
   $('#logo-file').addEventListener('change', async (e) => {
@@ -649,16 +676,19 @@ function setupSettings() {
         marquee: f.elements.marquee.value.split('\n').map((s) => s.trim()).filter(Boolean),
         ig_url: f.elements.ig_url.value.trim() || null,
         line_url: f.elements.line_url.value.trim() || null,
-        tawk_src: f.elements.tawk_src.value.trim() || null,
+        line_id: f.elements.line_id.value.trim() || null,
+        tawk_src: (f.elements.tawk_src.value.match(/https:\/\/embed\.tawk\.to\/[A-Za-z0-9]+\/[A-Za-z0-9]+/) || [''])[0] || null, // 貼整段程式碼也會自動抓出網址
         accent: f.elements.accent.value,
         logo_invert: f.elements.logo_invert.checked,
         updated_at: new Date().toISOString(),
       };
       if (newLogo) row.logo_url = await upload(newLogo, 'logo', 'png');
+      if (newQr === 'remove') row.line_qr_url = null;
+      else if (newQr) row.line_qr_url = await upload(newQr, 'logo', 'png');
       const { error } = await sb.from('settings').update(row).eq('id', 1);
       if (error) throw error;
       settings = { ...settings, ...row };
-      newLogo = null;
+      newLogo = null; newQr = null;
       toast('設定已儲存，網站重新整理就會看到');
     } catch (e2) {
       $('#set-err').textContent = `儲存失敗：${e2.message || e2}`;
@@ -666,6 +696,312 @@ function setupSettings() {
       busy(btn, false);
     }
   });
+}
+
+// ---------- 系列 ----------
+let series = [];
+async function refreshSeries() {
+  try { series = await loadCollections(); } catch { series = []; }
+  renderSeries();
+  renderSeriesChecks($$('#series-checks input:checked').map((c) => c.value).length ? $$('#series-checks input:checked').map((c) => c.value) : (editing?.series || []));
+  fillPromoSelects();
+}
+
+function renderSeriesChecks(sel = []) {
+  const box = $('#series-checks');
+  if (!box) return;
+  box.innerHTML = series.length
+    ? series.map((c) => `<label class="chip"><input type="checkbox" value="${esc(c.id)}"${sel.includes(c.id) ? ' checked' : ''}><span>${esc(c.name)}</span></label>`).join('')
+    : '<p class="hint">還沒有系列。到左邊「系列」新增。</p>';
+}
+
+function renderSeries() {
+  const ul = $('#series-list');
+  if (!series.length) { ul.innerHTML = '<li class="empty">還沒有系列。上面輸入名稱就能新增。</li>'; return; }
+  ul.innerHTML = series.map((c, i) => {
+    const n = products.filter((p) => (p.series || []).includes(c.id) && p.status !== 'hidden').length;
+    return `<li class="prow srs">
+      <div class="pi"><input class="srs-name" data-name="${esc(c.id)}" value="${esc(c.name)}" maxlength="20" aria-label="系列名稱"><div class="pm">${n} 件商品 ・ <a href="/shop.html?c=${encodeURIComponent(c.id)}" target="_blank" rel="noopener">看網站上的系列頁</a></div></div>
+      <label class="check"><input type="checkbox" data-nav="${esc(c.id)}"${c.in_nav ? ' checked' : ''}><span>放在選單</span></label>
+      <div class="pa">
+        <button class="btn ghost small" data-up="${i}" aria-label="往前移"${i ? '' : ' disabled'}>↑</button>
+        <button class="btn ghost small" data-down="${i}" aria-label="往後移"${i < series.length - 1 ? '' : ' disabled'}>↓</button>
+        <button class="btn ghost small" data-srm="${esc(c.id)}">刪除</button>
+      </div></li>`;
+  }).join('');
+  const save = async (id, patch, msg) => {
+    if (demo) { toast('示範模式不會儲存'); return false; }
+    const { error } = await sb.from('collections').update(patch).eq('id', id);
+    if (error) { toast('改不了：' + error.message); return false; }
+    toast(msg); return true;
+  };
+  $$('[data-name]', ul).forEach((inp) => inp.addEventListener('change', async () => {
+    const v = inp.value.trim();
+    if (!v) { inp.value = series.find((c) => c.id === inp.dataset.name).name; return; }
+    if (await save(inp.dataset.name, { name: v }, `已改名為「${v}」`)) refreshSeries();
+  }));
+  $$('[data-nav]', ul).forEach((cb) => cb.addEventListener('change', async () => {
+    if (!(await save(cb.dataset.nav, { in_nav: cb.checked }, cb.checked ? '已放上選單' : '已從選單拿掉'))) cb.checked = !cb.checked;
+  }));
+  const move = async (i, d) => {
+    const list = [...series];
+    [list[i], list[i + d]] = [list[i + d], list[i]];
+    if (demo) { series = list; renderSeries(); return; }
+    await Promise.all(list.map((c, k) => sb.from('collections').update({ sort: k }).eq('id', c.id)));
+    refreshSeries();
+  };
+  $$('[data-up]', ul).forEach((b) => b.addEventListener('click', () => move(+b.dataset.up, -1)));
+  $$('[data-down]', ul).forEach((b) => b.addEventListener('click', () => move(+b.dataset.down, 1)));
+  $$('[data-srm]', ul).forEach((b) => b.addEventListener('click', async () => {
+    const c = series.find((x) => x.id === b.dataset.srm);
+    if (!confirm(`刪除系列「${c.name}」？商品不會被刪，只是不再屬於這個系列；用到這個系列的活動也會一起刪掉。`)) return;
+    if (demo) { toast('示範模式不會儲存'); return; }
+    const { error } = await sb.from('collections').delete().eq('id', c.id);
+    if (error) { toast('刪不了：' + error.message); return; }
+    const affected = products.filter((p) => (p.series || []).includes(c.id));
+    await Promise.all(affected.map((p) => sb.from('products').update({ series: p.series.filter((x) => x !== c.id) }).eq('id', p.id)));
+    toast('已刪除系列');
+    await refreshSeries(); await refreshProducts(); await refreshPromos();
+  }));
+}
+
+function setupSeries() {
+  $('#series-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    const name = f.elements.name.value.trim();
+    if (!name) return;
+    if (demo) { toast('示範模式不會儲存'); return; }
+    const { error } = await sb.from('collections').insert({ name, in_nav: f.elements.in_nav.checked, sort: series.length });
+    if (error) { toast('新增失敗：' + error.message); return; }
+    f.reset(); f.elements.in_nav.checked = true;
+    toast(`已新增「${name}」，到「上架」編輯商品時勾選它`);
+    refreshSeries();
+  });
+}
+
+// ---------- 活動與彈窗 ----------
+let promos = [];
+let promoEditing = null;
+let newPop = null; // Blob、'remove' 或 null
+const collLabel = (id) => (id ? series.find((c) => c.id === id)?.name || '（已刪除的系列）' : '全店');
+
+function fillPromoSelects() {
+  const opts = '<option value="">全店（任何商品）</option>' + series.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
+  const f = $('#promo-form');
+  if (!f) return;
+  const a = f.elements.coll_a.value, b = f.elements.coll_b.value;
+  f.elements.coll_a.innerHTML = opts; f.elements.coll_b.innerHTML = opts;
+  f.elements.coll_a.value = a; f.elements.coll_b.value = b;
+  const pf = $('#pop-form');
+  const cur = pf.elements.popup_btn_link.value;
+  pf.elements.popup_btn_pick.innerHTML = '<option value="">不用連結</option><option value="/shop.html">全部商品</option>'
+    + promos.map((p) => `<option value="/shop.html?p=${esc(p.id)}">活動頁：${esc(p.name)}</option>`).join('')
+    + series.map((c) => `<option value="/shop.html?c=${esc(c.id)}">系列：${esc(c.name)}</option>`).join('');
+  pf.elements.popup_btn_pick.value = cur;
+  if (pf.elements.popup_btn_pick.value !== cur && cur) pf.elements.popup_btn_pick.insertAdjacentHTML('beforeend', `<option value="${esc(cur)}" selected>${esc(cur)}</option>`);
+}
+
+async function refreshPromos() {
+  try { promos = await loadPromos({ all: true }); } catch { promos = []; }
+  fillPromoSelects();
+  const today = tpeDay(new Date());
+  const state = (p) => !p.active ? ['off', '已關閉'] : p.ends_on && p.ends_on < today ? ['off', '已結束'] : p.starts_on && p.starts_on > today ? ['soon', `${p.starts_on.slice(5).replace('-', '/')} 開始`] : ['on', '進行中'];
+  const ul = $('#promo-list');
+  ul.innerHTML = promos.length ? promos.map((p) => {
+    const [k, l] = state(p);
+    return `<li class="prow promo-row">
+      <div class="pi"><div class="pt">${esc(p.name)} <span class="pstate ${k}">${l}</span></div>
+        <div class="pm"><a href="/shop.html?p=${encodeURIComponent(p.id)}" target="_blank" rel="noopener">看活動頁</a> ・ ${esc(collLabel(p.coll_a))} ＋ ${esc(collLabel(p.coll_b))} ・ ${rateText(p.rate)}${p.starts_on || p.ends_on ? ` ・ ${p.starts_on || '現在'} ～ ${p.ends_on || '不限'}` : ''}</div></div>
+      <label class="check"><input type="checkbox" data-pon="${esc(p.id)}"${p.active ? ' checked' : ''}><span>開啟</span></label>
+      <div class="pa"><button class="btn ghost small" data-pedit="${esc(p.id)}">編輯</button><button class="btn ghost small" data-prm="${esc(p.id)}">刪除</button></div></li>`;
+  }).join('') : '<li class="empty">還沒有活動。</li>';
+  $$('[data-pon]', ul).forEach((cb) => cb.addEventListener('change', async () => {
+    if (demo) { toast('示範模式不會儲存'); cb.checked = !cb.checked; return; }
+    const { error } = await sb.from('promos').update({ active: cb.checked }).eq('id', cb.dataset.pon);
+    if (error) { toast('改不了：' + error.message); cb.checked = !cb.checked; return; }
+    toast(cb.checked ? '活動開啟了' : '活動關閉了'); refreshPromos();
+  }));
+  $$('[data-pedit]', ul).forEach((b) => b.addEventListener('click', () => editPromo(promos.find((p) => p.id === b.dataset.pedit))));
+  $$('[data-prm]', ul).forEach((b) => b.addEventListener('click', async () => {
+    const p = promos.find((x) => x.id === b.dataset.prm);
+    if (!confirm(`刪除活動「${p.name}」？`)) return;
+    if (demo) { toast('示範模式不會儲存'); return; }
+    const { error } = await sb.from('promos').delete().eq('id', p.id);
+    if (error) { toast('刪不了：' + error.message); return; }
+    toast('已刪除活動'); refreshPromos();
+  }));
+}
+
+function editPromo(p) {
+  const f = $('#promo-form');
+  promoEditing = p;
+  f.elements.name.value = p.name;
+  f.elements.coll_a.value = p.coll_a || '';
+  f.elements.coll_b.value = p.coll_b || '';
+  f.elements.rate.value = Math.round(Number(p.rate) * 100);
+  f.elements.starts_on.value = p.starts_on || '';
+  f.elements.ends_on.value = p.ends_on || '';
+  $('#promo-save').textContent = '儲存修改';
+  $('#promo-cancel').hidden = false;
+  f.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+function resetPromo() {
+  promoEditing = null;
+  $('#promo-form').reset();
+  $('#promo-save').textContent = '新增活動';
+  $('#promo-cancel').hidden = true;
+}
+
+function popRow(f) {
+  return {
+    popup_on: f.elements.popup_on.checked,
+    popup_title: f.elements.popup_title.value.trim() || null,
+    popup_text: f.elements.popup_text.value.trim() || null,
+    popup_btn_text: f.elements.popup_btn_text.value.trim() || null,
+    popup_btn_link: f.elements.popup_btn_pick.value || null,
+  };
+}
+
+function paintPop() {
+  const f = $('#pop-form');
+  const r = popRow(f);
+  const img = newPop === 'remove' ? null : newPop ? URL.createObjectURL(newPop) : settings.popup_img_url;
+  $('#pop-del').hidden = !img;
+  $('#pop-prev').innerHTML = img ? `<img src="${esc(img)}" alt="" class="pc-poster">${r.popup_btn_link ? '<span class="pc-tap">點海報看活動</span>' : ''}`
+    : `<div class="pc-body line">
+    ${r.popup_title ? `<b>${esc(r.popup_title)}</b>` : ''}${r.popup_text ? `<p>${esc(r.popup_text)}</p>` : ''}
+    ${r.popup_btn_text && r.popup_btn_link ? `<span class="pc-btn">${esc(r.popup_btn_text)}</span>` : ''}
+    ${!r.popup_title && !r.popup_text ? '<p class="hint">上傳海報，或填文字卡片，這裡會顯示預覽</p>' : ''}</div>`;
+  $('#pop-prev').classList.toggle('is-poster', !!img);
+  $('#pop-prev').parentElement.classList.toggle('off', !r.popup_on);
+}
+
+function setupPromo() {
+  const f = $('#promo-form');
+  $('#promo-cancel').addEventListener('click', resetPromo);
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const rate = Number(f.elements.rate.value);
+    if (!(rate >= 50 && rate <= 99)) { toast('折數請填 50～99，例如 88 就是 88 折'); return; }
+    const row = {
+      name: f.elements.name.value.trim(),
+      coll_a: f.elements.coll_a.value || null,
+      coll_b: f.elements.coll_b.value || null,
+      rate: rate / 100,
+      starts_on: f.elements.starts_on.value || null,
+      ends_on: f.elements.ends_on.value || null,
+    };
+    if (row.starts_on && row.ends_on && row.ends_on < row.starts_on) { toast('結束日期要在開始日期之後'); return; }
+    if (demo) { toast('示範模式不會儲存'); return; }
+    const q = promoEditing ? sb.from('promos').update(row).eq('id', promoEditing.id) : sb.from('promos').insert(row);
+    const { error } = await q;
+    if (error) { toast('儲存失敗：' + error.message); return; }
+    toast(promoEditing ? '活動已更新' : `已新增「${row.name}」`);
+    resetPromo(); refreshPromos();
+  });
+
+  const sf = $('#ship-form');
+  sf.elements.free_ship_min.value = settings.free_ship_min ?? '';
+  sf.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const v = sf.elements.free_ship_min.value;
+    if (demo) { toast('示範模式不會儲存'); return; }
+    const { error } = await sb.from('settings').update({ free_ship_min: v === '' ? null : Number(v) }).eq('id', 1);
+    if (error) { toast('儲存失敗：' + error.message); return; }
+    settings.free_ship_min = v === '' ? null : Number(v);
+    toast(v === '' ? '已取消滿額免運' : `已改成滿 ${money(v)} 免運`);
+  });
+
+  const pf = $('#pop-form');
+  pf.elements.popup_on.checked = !!settings.popup_on;
+  pf.elements.popup_title.value = settings.popup_title || '';
+  pf.elements.popup_text.value = settings.popup_text || '';
+  pf.elements.popup_btn_text.value = settings.popup_btn_text || '';
+  pf.elements.popup_btn_link.value = settings.popup_btn_link || '';
+  fillPromoSelects();
+  pf.addEventListener('input', paintPop);
+  pf.addEventListener('change', paintPop);
+  $('#pop-pick').addEventListener('click', () => $('#pop-file').click());
+  $('#pop-file').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    newPop = (await shrink(URL.createObjectURL(file), 1350, 'image/webp', 0.88)).blob;
+    paintPop();
+  });
+  $('#pop-del').addEventListener('click', () => { newPop = 'remove'; paintPop(); });
+  paintPop();
+  pf.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    $('#pop-err').textContent = '';
+    const row = popRow(pf);
+    if (row.popup_on && !row.popup_title && !row.popup_text && !(newPop && newPop !== 'remove') && !settings.popup_img_url) { $('#pop-err').textContent = '要開啟彈窗的話，請上傳海報，或填文字卡片的標題或內文。'; return; }
+    if (demo) { toast('示範模式不會儲存'); return; }
+    const btn = pf.querySelector('[type=submit]');
+    busy(btn, true, '儲存中…');
+    try {
+      if (newPop === 'remove') row.popup_img_url = null;
+      else if (newPop) row.popup_img_url = await upload(newPop, 'popup');
+      row.popup_ver = (settings.popup_ver || 1) + 1;
+      const { error } = await sb.from('settings').update(row).eq('id', 1);
+      if (error) throw error;
+      settings = { ...settings, ...row };
+      newPop = null;
+      toast(row.popup_on ? '彈窗已更新，客人下次打開網站會看到' : '彈窗已關閉');
+    } catch (e2) {
+      $('#pop-err').textContent = `儲存失敗：${e2.message || e2}`;
+    } finally {
+      busy(btn, false);
+    }
+  });
+}
+
+// ---------- 購物車詢問 ----------
+let inqs = [];
+async function refreshInq() {
+  if (demo) {
+    const live = products.filter((p) => p.status === 'available');
+    inqs = [
+      { id: 2, code: 'K7Q2', items: live.slice(0, 2).map(({ id, no, title, price }) => ({ id, no, title, price })), done: false, created_at: new Date(Date.now() - 40 * 60e3).toISOString() },
+      { id: 1, code: 'M3TX', items: live.slice(3, 4).map(({ id, no, title, price }) => ({ id, no, title, price })), done: true, created_at: new Date(Date.now() - 26 * 3600e3).toISOString() },
+    ].map((x) => { const sub = x.items.reduce((t, i) => t + i.price, 0); const dis = x.items.length > 1 ? Math.round(sub * 0.12) : 0; return { ...x, subtotal: sub, discount: dis, total: sub - dis }; });
+  } else {
+    const { data, error } = await sb.from('inquiries').select('*').order('created_at', { ascending: false }).limit(200);
+    if (error) { $('#inq-list').innerHTML = `<li class="empty">讀不到詢問（${esc(error.message)}）。請確認已經跑過第 3 次更新的資料庫設定。</li>`; return; }
+    inqs = data || [];
+  }
+  renderInq();
+}
+
+function renderInq() {
+  const todo = inqs.filter((x) => !x.done).length;
+  const badge = $('#inq-badge');
+  badge.hidden = !todo; badge.textContent = todo;
+  const list = $('#inq-filter').value === 'todo' ? inqs.filter((x) => !x.done) : inqs;
+  const ul = $('#inq-list');
+  const when = (d) => new Date(d).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const now = (id) => products.find((p) => p.id === id);
+  ul.innerHTML = list.length ? list.map((x) => `<li class="inq${x.done ? ' done' : ''}">
+    <div class="inq-head"><b class="inq-code">${esc(x.code)}</b><small>${when(x.created_at)}</small>
+      <span class="inq-sum">${x.discount ? `<s>${money(x.subtotal)}</s> ` : ''}<b>${money(x.total)}</b>${x.discount ? `<em>折 ${money(x.discount)}</em>` : ''}</span>
+      <button class="btn ${x.done ? 'ghost' : ''} small" data-done="${x.id}">${x.done ? '改回未處理' : '完成'}</button></div>
+    <ul>${x.items.map((i) => { const p = now(i.id); const st = !p ? '已刪除' : p.status === 'sold' ? '已售出' : p.status === 'reserved' ? '保留中' : ''; return `<li>#${i.no} ${esc(i.title)}<span>${money(i.price)}${st ? ` <em>${st}</em>` : ''}</span></li>`; }).join('')}</ul>
+  </li>`).join('') : `<li class="empty">${inqs.length ? '都處理完了 👍' : '還沒有客人送出購物車。'}</li>`;
+  $$('[data-done]', ul).forEach((b) => b.addEventListener('click', async () => {
+    const x = inqs.find((y) => String(y.id) === b.dataset.done);
+    if (demo) { x.done = !x.done; renderInq(); return; }
+    const { error } = await sb.from('inquiries').update({ done: !x.done }).eq('id', x.id);
+    if (error) { toast('改不了：' + error.message); return; }
+    x.done = !x.done; renderInq();
+  }));
+}
+
+function setupInq() {
+  $('#inq-filter').addEventListener('change', renderInq);
+  // 開著後台時，每 2 分鐘看一下有沒有新的詢問
+  setInterval(() => { if (!document.hidden) refreshInq(); }, 120000);
 }
 
 boot();

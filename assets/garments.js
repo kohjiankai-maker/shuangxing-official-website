@@ -40,3 +40,39 @@ export function garmentSVG(shape, fill, pattern = '') {
   </svg>`;
   return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
 }
+
+// 示範用的鞋（側面）和包包
+const SHOES = {
+  sneaker: `<path d="M30 172 Q32 124 92 112 L168 96 Q198 62 240 62 L264 64 Q272 100 302 120 Q360 134 372 158 L374 180 L30 180 Z"/>
+            <path d="M176 100 L200 128 M196 90 L222 120 M216 80 L242 112" fill="none" stroke="rgba(255,255,255,.7)" stroke-width="5" stroke-linecap="round"/>`,
+  boot: `<path d="M40 176 Q44 142 100 130 L150 118 L156 28 L252 24 L258 108 Q330 120 364 148 L368 180 L40 180 Z"/>
+         <path d="M162 40 L246 38 M164 70 L248 68" fill="none" stroke="rgba(0,0,0,.25)" stroke-width="4"/>`,
+  loafer: `<path d="M30 170 Q40 138 112 128 Q200 116 282 126 Q352 134 370 160 L372 180 L30 180 Z"/>
+           <path d="M150 128 Q200 146 256 128" fill="none" stroke="rgba(0,0,0,.3)" stroke-width="5"/>`,
+};
+export function shoeSVG(shape, fill, sole = '#f2f2ef') {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="220" viewBox="0 0 400 220">
+    <g fill="${fill}" stroke="rgba(0,0,0,.25)" stroke-width="2">${SHOES[shape]}</g>
+    <path d="M24 176 L380 176 Q386 198 360 204 L44 204 Q18 202 24 176 Z" fill="${sole}" stroke="rgba(0,0,0,.2)" stroke-width="2"/>
+  </svg>`;
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+}
+const BAGS = {
+  tote: `<path d="M130 150 Q130 70 200 70 Q270 70 270 150" fill="none" stroke="#2a2a2a" stroke-width="12"/>
+         <path d="M84 150 L316 150 L340 372 L60 372 Z"/>`,
+  cross: `<path d="M70 210 Q200 -10 330 210" fill="none" stroke="#2a2a2a" stroke-width="8"/>
+          <rect x="80" y="200" width="240" height="170" rx="22"/>
+          <path d="M80 222 Q80 200 102 200 L298 200 Q320 200 320 222 L320 290 L80 290 Z" fill="rgba(0,0,0,.18)"/>
+          <circle cx="200" cy="288" r="9" fill="#c9a25b"/>`,
+  bucket: `<path d="M140 150 Q200 40 260 150" fill="none" stroke="#2a2a2a" stroke-width="10"/>
+           <path d="M110 150 L290 150 L280 372 Q200 392 120 372 Z"/>
+           <path d="M112 176 L288 176" fill="none" stroke="rgba(0,0,0,.25)" stroke-width="6"/>`,
+  cap: `<path d="M90 300 Q90 160 200 150 Q310 160 310 300 Z"/>
+        <path d="M60 300 L360 300 Q360 330 300 332 L90 330 Q56 326 60 300 Z" fill="rgba(0,0,0,.22)"/>`,
+};
+export function bagSVG(shape, fill) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400">
+    <g fill="${fill}" stroke="rgba(0,0,0,.25)" stroke-width="2">${BAGS[shape]}</g>
+  </svg>`;
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+}
