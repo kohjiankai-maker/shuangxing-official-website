@@ -186,8 +186,13 @@
       </form>
       <form class="card" id="pop-form">
         <h2>活動彈窗</h2>
-        <p class="hint">客人打開網站 1 秒後跳出來，每個人只會看到一次。改了內容再儲存，大家會再看到一次新的。</p>
-        <label class="check"><input type="checkbox" name="popup_on"><span>開啟彈窗</span></label>
+        <p class="hint">客人打開網站 1 秒後跳出來。客人關掉後，照你選的時間再跳；改了內容再儲存，大家會馬上再看到一次新的。</p>
+        <div class="inline-form">
+          <label class="check"><input type="checkbox" name="popup_on"><span>開啟彈窗</span></label>
+          <label class="rate">多久再跳一次<select name="popup_every_min">
+            <option value="">每個人只跳一次</option><option value="10">隔 10 分鐘再跳</option><option value="30">隔 30 分鐘再跳</option>
+            <option value="180">隔 3 小時再跳</option><option value="1440">每天跳一次</option></select></label>
+        </div>
         <div class="pop-edit">
           <div class="pop-fields">
             <div class="pop-step"><b>1. 上傳海報</b><span class="hint">用 Canva 做好，建議 4:5 直式（例：1080×1350）。有海報就整張當彈窗。</span>

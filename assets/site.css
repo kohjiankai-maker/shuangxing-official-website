@@ -367,3 +367,6 @@ a.promo-tag:hover { background: var(--accent); color: #fff; }
 .pop-tap { position: absolute; left: 0; right: 0; bottom: 4px; text-align: center; color: #fff; font-size: 12px; letter-spacing: .2em; text-shadow: 0 1px 6px rgba(0,0,0,.6); }
 .pop-dlg:focus { outline: none; }
 @media (prefers-reduced-motion: reduce) { .pop-dlg.poster[open] { animation: none; } }
+
+/* 進行中的活動放在選單上，用紅字 */
+.nav-main a.nav-promo { color: var(--accent); }

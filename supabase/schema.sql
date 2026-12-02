@@ -188,6 +188,7 @@ alter table public.settings add column if not exists popup_img_url text;
 alter table public.settings add column if not exists popup_btn_text text;
 alter table public.settings add column if not exists popup_btn_link text;
 alter table public.settings add column if not exists popup_ver integer not null default 1; -- 每次儲存彈窗 +1，客人會再看到一次
+alter table public.settings add column if not exists popup_every_min integer;            -- 客人關掉後隔幾分鐘再跳，空白＝只跳一次
 
 -- 2. 系列（例：冬季外套、古著襯衫）。可以選要不要放在網站最上面的選單
 create table if not exists public.collections (

@@ -34,6 +34,7 @@ export async function mountShell({ active = '' } = {}) {
       ${navLink('/shop.html?type=過季新品', '過季新品', '過季新品')}
       ${navLink('/shop.html?cat=鞋與配件', '鞋與配件', '鞋與配件')}
       ${collections.filter((c) => c.in_nav).map((c) => navLink(`/shop.html?c=${encodeURIComponent(c.id)}`, esc(c.name), 'c:' + c.id)).join('')}
+      ${promos.map((pr) => `<a class="nav-promo" href="/shop.html?p=${encodeURIComponent(pr.id)}"${active === 'p:' + pr.id ? ' aria-current="page"' : ''}>${esc(pr.name)}</a>`).join('')}
     </nav>
     <nav class="nav-sub" aria-label="其他">
       <button type="button" class="search-toggle">搜尋</button>
@@ -267,7 +268,12 @@ function setupPopup(s) {
   // 已經在彈窗要帶去的那一頁，就不用跳
   try { const t = new URL(s.popup_btn_link || '', location.href); if (s.popup_btn_link && t.pathname === location.pathname && t.search === location.search) return; } catch {}
   const key = 'sx-popup';
-  try { if (localStorage.getItem(key) === String(s.popup_ver || 1)) return; } catch { /* 沒辦法記就照樣顯示 */ }
+  const ver = String(s.popup_ver || 1);
+  const every = Number(s.popup_every_min) || 0; // 0＝每個人只跳一次
+  try {
+    const seen = JSON.parse(localStorage.getItem(key) || 'null');
+    if (seen && String(seen.v ?? seen) === ver && (!every || Date.now() - (seen.t || 0) < every * 60000)) return;
+  } catch { /* 沒辦法記就照樣顯示 */ }
   const dlg = document.createElement('dialog');
   const poster = !!s.popup_img_url;
   dlg.className = 'pop-dlg' + (poster ? ' poster' : '');
@@ -284,7 +290,7 @@ function setupPopup(s) {
     </div>
   </div>`;
   document.body.appendChild(dlg);
-  const done = () => { try { localStorage.setItem(key, String(s.popup_ver || 1)); } catch {} };
+  const done = () => { try { localStorage.setItem(key, JSON.stringify({ v: ver, t: Date.now() })); } catch {} };
   dlg.addEventListener('close', done);
   dlg.querySelector('.close').addEventListener('click', () => dlg.close());
   dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });

@@ -857,6 +857,7 @@ function resetPromo() {
 function popRow(f) {
   return {
     popup_on: f.elements.popup_on.checked,
+    popup_every_min: f.elements.popup_every_min.value ? Number(f.elements.popup_every_min.value) : null,
     popup_title: f.elements.popup_title.value.trim() || null,
     popup_text: f.elements.popup_text.value.trim() || null,
     popup_btn_text: f.elements.popup_btn_text.value.trim() || null,
@@ -916,6 +917,7 @@ function setupPromo() {
 
   const pf = $('#pop-form');
   pf.elements.popup_on.checked = !!settings.popup_on;
+  pf.elements.popup_every_min.value = settings.popup_every_min ? String(settings.popup_every_min) : '';
   pf.elements.popup_title.value = settings.popup_title || '';
   pf.elements.popup_text.value = settings.popup_text || '';
   pf.elements.popup_btn_text.value = settings.popup_btn_text || '';

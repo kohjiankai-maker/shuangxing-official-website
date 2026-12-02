@@ -12,7 +12,7 @@ const state = {
   p: params.get('p') || '',
 };
 let promos = [];
-const activeKey = state.p ? 'p' : state.c ? 'c:' + state.c : state.type || (state.cat === '鞋與配件' ? '鞋與配件' : (!state.cat && !state.q ? 'all' : ''));
+const activeKey = state.p ? 'p:' + state.p : state.c ? 'c:' + state.c : state.type || (state.cat === '鞋與配件' ? '鞋與配件' : (!state.cat && !state.q ? 'all' : ''));
 
 const OFFSETS = [0, 40, 0, 72, 24, 0, 56, 16];
 let all = [];
@@ -96,7 +96,7 @@ function renderPromo(pr, s) {
   const inC = (p, id) => !id || (p.series || []).includes(id);
   const live = all.filter((p) => p.status !== 'sold' && p.status !== 'hidden');
   const zones = same ? [{ key: 'a', id: pr.coll_a, label: `${collName(pr.coll_a)}　任選兩件` }]
-    : [{ key: 'a', id: pr.coll_a, label: `A　${collName(pr.coll_a)}` }, { key: 'b', id: pr.coll_b, label: `B　${collName(pr.coll_b)}` }];
+    : [{ key: 'a', id: pr.coll_a, label: collName(pr.coll_a) }, { key: 'b', id: pr.coll_b, label: collName(pr.coll_b) }];
   const end = pr.ends_on ? `活動到 ${Number(pr.ends_on.slice(5, 7))}/${Number(pr.ends_on.slice(8, 10))}` : '';
   document.querySelector('.filters').style.display = 'none';
   document.querySelector('.toolbar').style.display = 'none';
@@ -130,7 +130,7 @@ function renderPromo(pr, s) {
     const done = c.lines[0]?.pairs || 0;
     bar.innerHTML = done
       ? `<span>已湊成 ${done} 組，折 <b>${money(c.discount)}</b></span><button type="button" class="btn accent">看購物車</button>`
-      : `<span>${zones.map((z) => `<i class="${has(z) ? 'ok' : ''}">${same ? `已挑 ${has(z)}／2 件` : `${z.key.toUpperCase()} ${has(z) ? '✓' : '還沒挑'}`}</i>`).join('')}</span><button type="button" class="btn">看購物車</button>`;
+      : `<span>${zones.map((z) => `<i class="${has(z) ? 'ok' : ''}">${same ? `已挑 ${has(z)}／2 件` : `${esc(z.label)} ${has(z) ? '✓' : '還沒挑'}`}</i>`).join('')}</span><button type="button" class="btn">看購物車</button>`;
     bar.querySelector('button').onclick = () => window.openWish();
   };
   paint();
